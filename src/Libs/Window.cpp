@@ -1,79 +1,88 @@
 #include "Window.h"
 
 Window::Window()
+    : Window(800, 600, 3, 3)
 {
-    width = 800;
-    height = 600;
-    glfwMajorVersion = 3;
-    glfwMinorVersion = 1;
 }
 
 Window::Window(GLint windowWidth, GLint windowHeight, GLint majorVersion, GLint minorVersion)
+    : glfwMajorVersion(majorVersion), glfwMinorVersion(minorVersion),
+      width(windowWidth), height(windowHeight)
 {
-    width = windowWidth;
-    height = windowHeight;
-    glfwMajorVersion = majorVersion;
-    glfwMinorVersion = minorVersion;
 }
 
 Window::~Window()
 {
-    glfwDestroyWindow(mainWindow);
-    glfwTerminate();
+    if (mainWindow)
+        glfwDestroyWindow(mainWindow);
+    if (glfwInitialised)
+        glfwTerminate();
 }
 
 int Window::initialise()
 {
-    //init GLFW
+    if (mainWindow)
+        return 0;
+
+    glfwSetErrorCallback([](int code, const char* description) {
+        fprintf(stderr, "GLFW error %d: %s\n", code, description);
+    });
+
     if (!glfwInit())
     {
-        printf("GLFW initialisation failed!");
-        glfwTerminate();
+        fprintf(stderr, "GLFW initialisation failed.\n");
         return 1;
     }
+    glfwInitialised = true;
 
-    //Setup GLFW window properties
-    //OpenGL version (using 3.1)
+    // Request an OpenGL core profile. Lab 1 uses GLSL 330.
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, glfwMajorVersion);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, glfwMinorVersion);
-
-    //Core Profile = No Backwards Compatibility
-    glfwWindowHint(GLFW_OPENGL_ANY_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    #ifdef __APPLE__
-        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
-    #endif
+#ifdef __APPLE__
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+#endif
 
-    mainWindow = glfwCreateWindow(width, height, "Test Window", NULL, NULL);
-
+    mainWindow = glfwCreateWindow(width, height, "Test Window", nullptr, nullptr);
     if (!mainWindow)
     {
-        printf("GLFW window creation failed!");
+        fprintf(stderr, "GLFW window creation failed.\n");
         glfwTerminate();
+        glfwInitialised = false;
         return 1;
     }
 
-    //Get Buffer size information
-    glfwGetFramebufferSize(mainWindow, &bufferWidth, &bufferHeight);
-
-    //Set context for GLEW to use
     glfwMakeContextCurrent(mainWindow);
 
-    //Allow modern extension features
     glewExperimental = GL_TRUE;
-
-    if (glewInit() != GLEW_OK)
+    const GLenum result = glewInit();
+    if (result != GLEW_OK)
     {
-        printf("GLEW initialisation failed!");
+        fprintf(stderr, "GLEW initialisation failed: %s\n",
+                reinterpret_cast<const char*>(glewGetErrorString(result)));
         glfwDestroyWindow(mainWindow);
+        mainWindow = nullptr;
         glfwTerminate();
+        glfwInitialised = false;
         return 1;
     }
 
     glEnable(GL_DEPTH_TEST);
 
-    //Setup Viewport size
+    // Use framebuffer (pixel) dimensions, not logical window dimensions.
+    glfwGetFramebufferSize(mainWindow, &bufferWidth, &bufferHeight);
     glViewport(0, 0, bufferWidth, bufferHeight);
 
+    // Refresh the viewport when resized or moved to a high-DPI display.
+    glfwSetFramebufferSizeCallback(mainWindow, [](GLFWwindow*, int pixelWidth, int pixelHeight) {
+        glViewport(0, 0, pixelWidth, pixelHeight);
+    });
+
     return 0;
+}
+
+void Window::updateBufferSize()
+{
+    if (mainWindow)
+        glfwGetFramebufferSize(mainWindow, &bufferWidth, &bufferHeight);
 }

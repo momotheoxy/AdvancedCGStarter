@@ -3,17 +3,19 @@
   "tasks": [
     {
       "label": "Build (CMake preset)",
-      "type": "shell",
-      "command": "cmake",
-      "args": ["--build", "${workspaceFolder}/build", "--parallel"],
+      "type": "cmake",
+      "command": "build",
+      "preset": "${command:cmake.activeBuildPresetName}",
       "group": { "kind": "build", "isDefault": true },
-      "problemMatcher": ["$gcc", "$msCompile", "$clang"]
+      "problemMatcher": []
     },
     {
       "label": "Clean (CMake preset)",
-      "type": "shell",
-      "command": "cmake",
-      "args": ["--build", "${workspaceFolder}/build", "--target", "clean"]
+      "type": "cmake",
+      "command": "build",
+      "targets": ["clean"],
+      "preset": "${command:cmake.activeBuildPresetName}",
+      "problemMatcher": []
     }
   ]
 }

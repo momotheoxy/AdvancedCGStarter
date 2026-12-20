@@ -1,8 +1,10 @@
 #include "Shader.h"
+#include <iterator>
+#include <vector>
 
 Shader::Shader()
+    : shader(0)
 {
-    shader = 0;
 }
 
 Shader::~Shader()
@@ -10,41 +12,36 @@ Shader::~Shader()
     ClearShader();
 }
 
-
-void Shader::CreateFromFiles (const char* vertexLocation, const char* fragmentLocation)
+bool Shader::CreateFromFiles(const char* vertexLocation, const char* fragmentLocation)
 {
-    std::string vertexString = ReadFile(vertexLocation);
-    std::string fragmentString = ReadFile(fragmentLocation);
+    const std::string vertexCode = ReadFile(vertexLocation);
+    const std::string fragmentCode = ReadFile(fragmentLocation);
+    if (vertexCode.empty() || fragmentCode.empty())
+        return false;
 
-    const char* vertexCode = vertexString.c_str();
-    const char* fragmentCode = fragmentString.c_str();
-
-    CompileShaders(vertexCode, fragmentCode);
+    if (!CompileShaders(vertexCode.c_str(), fragmentCode.c_str()))
+    {
+        fprintf(stderr, "Shader files: %s | %s\n", vertexLocation, fragmentLocation);
+        return false;
+    }
+    return true;
 }
 
 std::string Shader::ReadFile(const char* fileLocation)
 {
-    std::string content;
-    std::ifstream fileStream(fileLocation, std::ios::in);
-
-    if (!fileStream.is_open())
+    std::ifstream fileStream(fileLocation);
+    if (!fileStream)
     {
-        printf("Failed to read %s!, File doesn't exist.\n", fileLocation);
+        fprintf(stderr, "Failed to read shader file: %s\n", fileLocation);
         return "";
     }
 
-    std::string line = "";
-
-    while (!fileStream.eof())
-    {
-        std::getline(fileStream, line);
-        content.append(line + "\n");
-    }
-
-    fileStream.close();
+    std::string content((std::istreambuf_iterator<char>(fileStream)),
+                        std::istreambuf_iterator<char>());
+    if (content.empty())
+        fprintf(stderr, "Shader file is empty: %s\n", fileLocation);
     return content;
 }
-
 
 void Shader::UseShader()
 {
@@ -60,73 +57,95 @@ void Shader::ClearShader()
     }
 }
 
-void Shader::CreateFromString (const char* vertexCode, const char* fragmentCode)
+bool Shader::CreateFromString(const char* vertexCode, const char* fragmentCode)
 {
-    CompileShaders(vertexCode, fragmentCode);
+    return CompileShaders(vertexCode, fragmentCode);
 }
 
-
-void Shader::CompileShaders(const char* vertexCode, const char* fragmentCode)
+bool Shader::CompileShaders(const char* vertexCode, const char* fragmentCode)
 {
-    shader = glCreateProgram();
+    const GLuint vertexShader = AddShader(vertexCode, GL_VERTEX_SHADER);
+    if (!vertexShader)
+        return false;
 
-    if (!shader)
+    const GLuint fragmentShader = AddShader(fragmentCode, GL_FRAGMENT_SHADER);
+    if (!fragmentShader)
     {
-        printf("Error creating shader program!\n");
-        return;
+        glDeleteShader(vertexShader);
+        return false;
     }
 
-    AddShader(shader, vertexCode, GL_VERTEX_SHADER);
-    AddShader(shader, fragmentCode, GL_FRAGMENT_SHADER);
-
-    GLint result = 0;
-    GLchar elog[1024] = { 0 };
-
-    glLinkProgram(shader);
-    glGetProgramiv(shader, GL_LINK_STATUS, &result);
-
-    if (!result)
+    const GLuint program = glCreateProgram();
+    if (!program)
     {
-        glGetProgramInfoLog(shader, sizeof(elog), NULL, elog);
-        printf("Error linking program: '%s'\n", elog);
-        return;
+        fprintf(stderr, "Error creating shader program.\n");
+        glDeleteShader(vertexShader);
+        glDeleteShader(fragmentShader);
+        return false;
     }
 
-    glValidateProgram(shader);
-    glGetProgramiv(shader, GL_VALIDATE_STATUS, &result);
+    glAttachShader(program, vertexShader);
+    glAttachShader(program, fragmentShader);
+    glLinkProgram(program);
 
-    if (!result)
+    GLint linked = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    if (!linked)
     {
-        glGetProgramInfoLog(shader, sizeof(elog), NULL, elog);
-        printf("Error validating program: '%s'\n", elog);
-        return;
+        GLint length = 0;
+        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
+        std::vector<GLchar> log(length > 0 ? length : 1, '\0');
+        glGetProgramInfoLog(program, static_cast<GLsizei>(log.size()), nullptr, log.data());
+        fprintf(stderr, "Error linking shader program: %s\n", log.data());
     }
+
+    // A linked program no longer needs its individual shader objects.
+    glDetachShader(program, vertexShader);
+    glDetachShader(program, fragmentShader);
+    glDeleteShader(vertexShader);
+    glDeleteShader(fragmentShader);
+
+    if (!linked)
+    {
+        glDeleteProgram(program);
+        return false;
+    }
+
+    // Keep the last working program if a later recompile fails.
+    ClearShader();
+    shader = program;
+    return true;
 }
 
-void Shader::AddShader(GLuint theProgram, const char* shaderCode, GLenum shaderType)
+GLuint Shader::AddShader(const char* shaderCode, GLenum shaderType)
 {
-    GLuint theShader = glCreateShader(shaderType);
+    if (!shaderCode || !*shaderCode)
+    {
+        fprintf(stderr, "Shader source is empty.\n");
+        return 0;
+    }
+    const GLuint theShader = glCreateShader(shaderType);
+    if (!theShader)
+    {
+        fprintf(stderr, "Error creating shader object.\n");
+        return 0;
+    }
 
-    const GLchar* theCode[1];
-    theCode[0] = shaderCode;
-
-    GLint codeLength[1];
-    codeLength[0] = strlen(shaderCode);
-
-    glShaderSource(theShader, 1, theCode, codeLength);
+    glShaderSource(theShader, 1, &shaderCode, nullptr);
     glCompileShader(theShader);
 
-    GLint result = 0;
-    GLchar elog[1024] = { 0 };
-
-    glGetShaderiv(theShader, GL_COMPILE_STATUS, &result);
-
-    if (!result)
+    GLint compiled = GL_FALSE;
+    glGetShaderiv(theShader, GL_COMPILE_STATUS, &compiled);
+    if (!compiled)
     {
-        glGetShaderInfoLog(theShader, sizeof(elog), NULL, elog);
-        printf("Error compiling the %d shader: '%s'\n", shaderType, elog);
-        return;
+        GLint length = 0;
+        glGetShaderiv(theShader, GL_INFO_LOG_LENGTH, &length);
+        std::vector<GLchar> log(length > 0 ? length : 1, '\0');
+        glGetShaderInfoLog(theShader, static_cast<GLsizei>(log.size()), nullptr, log.data());
+        fprintf(stderr, "Error compiling %s shader: %s\n",
+                shaderType == GL_VERTEX_SHADER ? "vertex" : "fragment", log.data());
+        glDeleteShader(theShader);
+        return 0;
     }
-
-    glAttachShader(theProgram, theShader);
+    return theShader;
 }

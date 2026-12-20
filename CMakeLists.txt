@@ -40,9 +40,22 @@ if(APPLE)
   )
 endif()
 
-# Copy shaders next to the binary (Lab 1 uses Shaders/Lab1/*)
-add_custom_command(TARGET AdvancedCGStarter POST_BUILD
+# Copy runtime resources next to the executable on every build.
+# A shader-only edit must also be reflected in the run/debug directory.
+set(RUNTIME_COPY_COMMANDS
   COMMAND ${CMAKE_COMMAND} -E copy_directory
-          ${CMAKE_SOURCE_DIR}/Shaders
-          $<TARGET_FILE_DIR:AdvancedCGStarter>/Shaders
+          "${CMAKE_SOURCE_DIR}/Shaders"
+          "$<TARGET_FILE_DIR:AdvancedCGStarter>/Shaders"
 )
+
+# Later labs may also supply an Assets directory (reconfigure after adding it).
+if(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/Assets")
+  list(APPEND RUNTIME_COPY_COMMANDS
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_SOURCE_DIR}/Assets"
+            "$<TARGET_FILE_DIR:AdvancedCGStarter>/Assets"
+  )
+endif()
+
+add_custom_target(AdvancedCGRuntimeFiles ${RUNTIME_COPY_COMMANDS} VERBATIM)
+add_dependencies(AdvancedCGStarter AdvancedCGRuntimeFiles)

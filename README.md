@@ -1,6 +1,6 @@
 # AdvancedCGStarter — Starter repo (Advanced Computer Graphics)
 
-This repository is prepared as **Lab 1** for the Advanced Computer Graphics elective.
+This repository is the shared starter for **05506083 Advanced Computer Graphics** (2/2569). Lab 1 is a refresher on indexed polygons and a check that your OpenGL development environment works.
 
 ## Lab 1 Topic: Back to Basics — Polygons (VAO/VBO/EBO)
 
@@ -24,28 +24,42 @@ You will implement and understand:
 
 ## Build (vcpkg + CMake)
 
-### 1) Install dependencies via vcpkg
-This project uses:
-- glfw3
-- glew
-- glm
+Install CMake, a C++17 compiler and vcpkg before configuring the project.
+The included presets require **CMake 3.23 or newer**. If you use the Visual
+Studio 2026 generator, install **CMake 4.2 or newer**.
 
-`vcpkg.json` is included, so you can run `vcpkg install` from your vcpkg environment.
+The vcpkg manifest installs GLFW, GLEW and GLM during CMake configuration.
+Make sure the `VCPKG_ROOT` environment variable points to your vcpkg folder.
 
-### 2) Configure + build
-```bash
-cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<path-to-vcpkg>/scripts/buildsystems/vcpkg.cmake
-cmake --build build --config Release
+### Build from a terminal (optional)
+
+From the repository root, select the matching configure and build presets:
+
+| Platform | Configure preset | Debug build preset |
+|---|---|---|
+| Windows / VS2022 | `win-msvc-2022` | `build-win-2022-debug` |
+| Windows / VS2026 | `win-msvc-2026` | `build-win-2026-debug` |
+| macOS Intel | `mac-intel` | `build-mac-intel` |
+| macOS Apple Silicon | `mac-arm64` | `build-mac-arm64` |
+| Linux x64 | `linux-x64` | `build-linux` |
+
+For example, on Windows with VS2026:
+
+```powershell
+cmake --preset win-msvc-2026
+cmake --build --preset build-win-2026-debug
+cd build/Debug
+.\AdvancedCGStarter.exe
 ```
 
-### 3) Run
-The executable will be in:
-- Windows (VS): `build/Release/AdvancedCGStarter.exe`
-- macOS/Linux: `build/AdvancedCGStarter`
+On macOS/Linux, the executable is in `build/`, so run
+`cd build` and then `./AdvancedCGStarter`.
 
-Shaders are copied next to the binary automatically:
-- `Shaders/Lab1/basic.vert`
-- `Shaders/Lab1/basic.frag`
+Always launch from the repository root or the executable directory so
+relative shader paths resolve correctly. The build copies the `Shaders/`
+directory beside the executable on each build, even after shader-only edits.
+Later lab projects can also include an `Assets/` directory; reconfigure
+after adding it, then build to copy its contents.
 
 ---
 
@@ -53,7 +67,7 @@ Shaders are copied next to the binary automatically:
 
 1) Install tools (see your OS below)  
 2) Clone the repo and open it in **VS Code**  
-3) **CMake: Select Configure Preset** → build (**F7**) → run (**F5**)
+3) **CMake: Select Configure Preset** → **CMake: Select Build Preset** → build (**F7**) → run (**F5**)
 
 Repo: https://github.com/momotheoxy/AdvancedCGStarter
 
@@ -68,7 +82,7 @@ Repo: https://github.com/momotheoxy/AdvancedCGStarter
 
 ## Windows (MSVC) — Setup
 
-1. Install **Visual Studio 2026 (Community)** with **Desktop development with C++**  
+1. Install **Visual Studio 2026 or Visual Studio 2022 (Community)** with **Desktop development with C++**
    https://visualstudio.microsoft.com/downloads/
 
 2. Open **PowerShell** and install:
@@ -84,7 +98,7 @@ Repo: https://github.com/momotheoxy/AdvancedCGStarter
    setx VCPKG_ROOT "$env:USERPROFILE\vcpkg"
    ```
 
-4. Verify the toolchain file exists (should print True):
+4. Close and reopen VS Code and PowerShell after setting `VCPKG_ROOT`. Verify the toolchain file exists (should print True):
    ```powershell
    Test-Path "$env:USERPROFILE\vcpkg\scripts\buildsystems\vcpkg.cmake"
    ```
@@ -126,7 +140,7 @@ Repo: https://github.com/momotheoxy/AdvancedCGStarter
 
    ```bash
    sudo apt update
-   sudo apt install -y build-essential git cmake ninja-build
+   sudo apt install -y build-essential git cmake ninja-build pkg-config curl zip unzip tar xorg-dev libgl1-mesa-dev libglu1-mesa-dev
    git clone https://github.com/microsoft/vcpkg ~/vcpkg
    ~/vcpkg/bootstrap-vcpkg.sh
    echo 'export VCPKG_ROOT="$HOME/vcpkg"' >> ~/.bashrc
@@ -150,16 +164,18 @@ Repo: https://github.com/momotheoxy/AdvancedCGStarter
 
 1. **Select a Configure Preset**  
    Press **Ctrl/Cmd + Shift + P** → **CMake: Select Configure Preset**:
-   - **Windows** → *Windows MSVC (VS2026)*
+   - **Windows** → select *Windows MSVC (VS2026)* or *Windows MSVC (VS2022)* to match your installed compiler
    - **macOS (Intel)** → *macOS Intel (x64, Ninja)*
    - **macOS (Apple Silicon)** → *macOS Apple Silicon (arm64, Ninja)*
    - **Linux** → *Linux x64 (Ninja)*
 
-2. **Build**  
+2. **Select the matching Debug build preset** using **CMake: Select Build Preset**.
+
+3. **Build**
    Press **F7** (or *Terminal → Run Build Task… → Build (CMake preset)*).  
    The first build will install `glew`, `glfw3`, `glm` via vcpkg.
 
-3. **Run / Debug**  
+4. **Run / Debug**
    Press **F5** (choose the matching debug config the first time).
 
 ---
@@ -189,11 +205,11 @@ Repo: https://github.com/momotheoxy/AdvancedCGStarter
 
 - **CMake picked GNU/MinGW instead of MSVC**  
   You used the wrong preset or an old cache.  
-  Select preset **Windows MSVC (VS2026)** → **CMake: Delete Cache and Reconfigure**.  
+  Select the matching **Windows MSVC (VS2026/VS2022)** preset → **CMake: Delete Cache and Reconfigure**.
   The log should say: `The CXX compiler identification is MSVC …`.
 
 - **Ninja not found (Windows)**  
-  You are on a Ninja preset by mistake. Use **Windows MSVC (VS2026)** (MSBuild).  
+  You are on a Ninja preset by mistake. Use the matching **Windows MSVC (VS2026/VS2022)** preset (MSBuild).
   Ninja is only used on macOS/Linux here.
 
 - **glfw/glew config not accepted**  
@@ -241,10 +257,16 @@ AdvancedCGStarter/
 
 ---
 
-## Instructor notes (suggested checkpoints)
+## Lab 1 checks
 1. Students can build + run and see a triangle.
 2. They can switch to quad and verify indices.
 3. They can generate an N-gon and explain triangle fan indexing.
+4. Resize the window: polygons should retain their proportions.
+5. Edit the fragment shader, build again and check that its changes are visible.
+
+If a shader is missing or fails to compile, the program prints the file
+name and compiler/linker diagnostics instead of silently drawing a blank
+window.
 
 ---
 
