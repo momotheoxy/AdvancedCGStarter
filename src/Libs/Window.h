@@ -12,23 +12,27 @@ class Window
         Window(GLint windowWidth, GLint windowHeight, GLint majorVersion, GLint minorVersion);
         ~Window();
 
+        Window(const Window&) = delete;
+        Window& operator=(const Window&) = delete;
+
         int initialise();
 
-        GLint getBufferWidth() {return bufferWidth;}
-        GLint getBufferHeight() {return bufferHeight;}
+        GLint getBufferWidth() { updateBufferSize(); return bufferWidth; }
+        GLint getBufferHeight() { updateBufferSize(); return bufferHeight; }
 
-        bool getShouldClose() {return glfwWindowShouldClose(mainWindow);}
-
-        void swapBuffers() {glfwSwapBuffers(mainWindow);}
+        bool getShouldClose() { return !mainWindow || glfwWindowShouldClose(mainWindow); }
+        void swapBuffers() { if (mainWindow) glfwSwapBuffers(mainWindow); }
 
         GLFWwindow* getWindow() { return mainWindow; }
 
-
     private:
-        GLFWwindow* mainWindow;
+        void updateBufferSize();
+
+        GLFWwindow* mainWindow = nullptr;
+        bool glfwInitialised = false;
         GLint glfwMajorVersion, glfwMinorVersion;
         GLint width, height;
-        GLint bufferWidth, bufferHeight;
+        GLint bufferWidth = 0, bufferHeight = 0;
 };
 
 #endif

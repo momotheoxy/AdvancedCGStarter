@@ -1,5 +1,7 @@
 #undef GLFW_DLL
 #include <iostream>
+#include <algorithm>
+#include <string>
 #include <vector>
 #include <cmath>
 
@@ -151,10 +153,19 @@ int main()
 
     // Basic shader (solid color + MVP)
     Shader shader;
-    shader.CreateFromFiles("Shaders/Lab1/basic.vert", "Shaders/Lab1/basic.frag");
+    if (!shader.CreateFromFiles("Shaders/Lab1/basic.vert", "Shaders/Lab1/basic.frag"))
+    {
+        std::cerr << "Lab 1 shader setup failed. Run from the project root or executable directory.\n";
+        return 1;
+    }
 
-    GLuint uMVP = shader.GetUniformLocation("uMVP");
-    GLuint uColor = shader.GetUniformLocation("uColor");
+    GLint uMVP = shader.GetUniformLocation("uMVP");
+    GLint uColor = shader.GetUniformLocation("uColor");
+    if (uMVP < 0 || uColor < 0)
+    {
+        std::cerr << "Lab 1 could not find uMVP or uColor. Check the shader uniforms.\n";
+        return 1;
+    }
 
     // Build initial meshes
     MeshGL tri = makeTriangle();
@@ -168,7 +179,6 @@ int main()
     setWindowTitle(w, mode, N);
 
     // Simple camera-like transform (just MVP for 2D-ish viewing)
-    glm::mat4 proj = glm::ortho(-1.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f);
     glm::mat4 view = glm::mat4(1.0f);
 
     glClearColor(0.08f, 0.08f, 0.10f, 1.0f);
@@ -195,19 +205,36 @@ int main()
         if (pressedOnce(GLFW_KEY_3)) { mode = Mode::NGON;     setWindowTitle(w, mode, N); }
 
 
-        // Adjust N only in NGON mode (simple key polling; good enough for lab)
+        // Poll arrow keys in every mode so held keys do not become new presses.
+        const bool increaseN = pressedOnce(GLFW_KEY_UP);
+        const bool decreaseN = pressedOnce(GLFW_KEY_DOWN);
         if (mode == Mode::NGON)
         {
-            bool rebuild = false;
-            if (pressedOnce(GLFW_KEY_UP))   { N = std::min(64, N+1); rebuild = true; }
-            if (pressedOnce(GLFW_KEY_DOWN)) { N = std::max(3,  N-1); rebuild = true; }
-            if (rebuild)
+            const int oldN = N;
+            if (increaseN) N = std::min(64, N + 1);
+            if (decreaseN) N = std::max(3, N - 1);
+            if (N != oldN)
             {
                 ngon.destroy();
                 ngon = makeNGon(N);
                 setWindowTitle(w, mode, N);
             }
         }
+
+        // Preserve polygon proportions as the framebuffer changes size.
+        const int frameWidth = mainWindow.getBufferWidth();
+        const int frameHeight = mainWindow.getBufferHeight();
+        if (frameWidth == 0 || frameHeight == 0)
+        {
+            if (!glfwWindowShouldClose(w))
+                glfwWaitEvents(); // Window is minimised.
+            continue;
+        }
+        const float aspect = static_cast<float>(frameWidth) / frameHeight;
+        const float halfWidth = std::max(1.0f, aspect);
+        const float halfHeight = std::max(1.0f, 1.0f / aspect);
+        const glm::mat4 proj = glm::ortho(-halfWidth, halfWidth,
+                                        -halfHeight, halfHeight, -1.0f, 1.0f);
 
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
